@@ -1,6 +1,6 @@
 {
   "name": "tdsynnex-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "MCP server for the TD SYNNEX StreamOne Ion v3 API",
   "type": "module",
   "license": "MIT",

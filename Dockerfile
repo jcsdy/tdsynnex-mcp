@@ -11,7 +11,10 @@ RUN npm run build && npm prune --omit=dev
 
 # ---- runtime ----
 FROM node:24-alpine
-ENV NODE_ENV=production \
+# Set by CI from the release tag (e.g. v1.1.1 -> 1.1.1); falls back to package.json
+ARG APP_VERSION=""
+ENV APP_VERSION=${APP_VERSION} \
+    NODE_ENV=production \
     TRANSPORT=http \
     HOST=0.0.0.0 \
     PORT=8080 \
