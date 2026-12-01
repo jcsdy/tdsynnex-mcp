@@ -52,8 +52,8 @@ export const config = {
   mcpPath: env("MCP_PATH") ?? "/mcp",
   /** Hostnames accepted in the Host header (DNS-rebinding protection). Empty = accept any. */
   allowedHosts: list("ALLOWED_HOSTS"),
-  /** Hide every tool that creates, changes or deletes data. */
-  readOnly: bool("READ_ONLY", false),
+  /** Hide every tool that creates, changes or deletes data. On by default: set READ_ONLY=false to enable writes. */
+  readOnly: bool("READ_ONLY", true),
   characterLimit: int("CHARACTER_LIMIT", 25_000),
 
   // ---- Inbound auth ----
