@@ -4,6 +4,7 @@
  *
  * Streamable HTTP (default, for Docker / Cloudflare Tunnel) or stdio (TRANSPORT=stdio).
  */
+import { readFileSync } from "node:fs";
 import { createMcpExpressApp } from "@modelcontextprotocol/express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
@@ -20,7 +21,20 @@ import { registerSubscriptionAndOrderTools } from "./tools/orders.js";
 import { registerReportTools } from "./tools/reports.js";
 
 const SERVER_NAME = "tdsynnex-mcp";
-const SERVER_VERSION = "1.0.0";
+/**
+ * Version: APP_VERSION (set by the Docker build from the release tag), else package.json.
+ */
+function resolveVersion(): string {
+  const fromEnv = process.env.APP_VERSION?.trim().replace(/^v/, "");
+  if (fromEnv) return fromEnv;
+  try {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version?: string };
+    return pkg.version ?? "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+const SERVER_VERSION = resolveVersion();
 
 const INSTRUCTIONS = `Tools for TD SYNNEX StreamOne Ion (cloud marketplace for resellers): customers, product catalog, subscriptions, orders, carts, provisioning templates and billing reports.
 - account_id is optional on every tool; the server's default reseller account is used when omitted.
@@ -85,7 +99,7 @@ async function main(): Promise<void> {
   });
 
   app.listen(config.port, config.host, () => {
-    log.info(`${SERVER_NAME} listening`, {
+    log.info(`${SERVER_NAME} ${SERVER_VERSION} listening`, {
       url: `http://${config.host}:${config.port}${config.mcpPath}`,
       auth: authEnabled ? authMethods : "DISABLED (ALLOW_UNAUTHENTICATED=true)",
       allowedHosts: config.allowedHosts.length > 0 ? config.allowedHosts : "any",
