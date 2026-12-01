@@ -34,6 +34,7 @@ function startServer(extraEnv: Record<string, string> = {}): Promise<ChildProces
       ION_TOKEN_STORE: storePath,
       MCP_BEARER_TOKEN: TOKEN,
       CHARACTER_LIMIT: "5000",
+      READ_ONLY: "false",
       ...extraEnv
     },
     stdio: ["ignore", "ignore", "pipe"]
@@ -159,8 +160,8 @@ try {
   await client2.close();
   server.kill();
 
-  // ---- read-only mode hides write tools ----
-  server = await startServer({ READ_ONLY: "true" });
+  // ---- read-only is the default and hides write tools ----
+  server = await startServer({ READ_ONLY: "" });
   const client3 = await connect(TOKEN);
   const ro = await client3.listTools();
   assert.ok(ro.tools.every(t => t.annotations?.readOnlyHint), "READ_ONLY must hide write tools");
