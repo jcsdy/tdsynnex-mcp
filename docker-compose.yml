@@ -1,0 +1,29 @@
+services:
+  tdsynnex-mcp:
+    build: .
+    image: tdsynnex-mcp:latest
+    container_name: tdsynnex-mcp
+    restart: unless-stopped
+    env_file: .env
+    # Only published on the host's loopback. Cloudflare Tunnel reaches it over the compose network.
+    ports:
+      - "127.0.0.1:${MCP_HOST_PORT:-3000}:3000"
+    volumes:
+      # Persists the rotating StreamOne Ion refresh token. Do not delete this volume.
+      - ion-data:/data
+
+  # Optional: Cloudflare Tunnel. Start with `docker compose --profile tunnel up -d`.
+  # In the Zero Trust dashboard, point the tunnel's public hostname at http://tdsynnex-mcp:3000
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: tdsynnex-mcp-cloudflared
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      - tdsynnex-mcp
+
+volumes:
+  ion-data:
