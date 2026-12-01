@@ -48,7 +48,7 @@ export const config = {
   // ---- MCP server ----
   transport: (env("TRANSPORT") ?? "http").toLowerCase() as "http" | "stdio",
   host: env("HOST") ?? "0.0.0.0",
-  port: int("PORT", 3000),
+  port: int("PORT", 8080),
   mcpPath: env("MCP_PATH") ?? "/mcp",
   /** Hostnames accepted in the Host header (DNS-rebinding protection). Empty = accept any. */
   allowedHosts: list("ALLOWED_HOSTS"),

@@ -42,11 +42,11 @@ nano .env        # set ION_REFRESH_TOKEN, ION_ACCOUNT_ID, and an auth method (se
 docker compose up -d
 
 # 4. Check it's running
-curl http://127.0.0.1:3000/healthz
+curl http://127.0.0.1:8080/healthz
 docker compose logs -f tdsynnex-mcp
 ```
 
-The MCP endpoint is `http://<host>:3000/mcp`. To publish it with Cloudflare Tunnel, see [Securing the Server](#securing-the-server).
+The MCP endpoint is `http://<host>:8080/mcp`. To publish it with Cloudflare Tunnel, see [Securing the Server](#securing-the-server).
 
 ---
 
@@ -93,7 +93,7 @@ The HTTP server **refuses to start** with no auth method configured, unless you 
 | `MCP_PATH` | `/mcp` | MCP endpoint path |
 | `CHARACTER_LIMIT` | `25000` | Maximum characters per tool result |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` (JSON logs on stderr) |
-| `TRANSPORT` / `HOST` / `PORT` | `http` / `0.0.0.0` / `3000` | Set by the Docker image; change only when running outside Docker |
+| `TRANSPORT` / `HOST` / `PORT` | `http` / `0.0.0.0` / `8080` | Set by the Docker image; change only when running outside Docker |
 | `ALLOW_UNAUTHENTICATED` | `false` | Allow HTTP with no inbound auth |
 
 The compose file passes through the required settings plus `READ_ONLY`, `ALLOWED_HOSTS` and `LOG_LEVEL`. To use any other setting from this table, add it under `environment:` in `docker-compose.yml`, e.g. `ION_TOKEN_KEEPALIVE_HOURS: ${ION_TOKEN_KEEPALIVE_HOURS:-24}`.
@@ -133,7 +133,7 @@ services:
     image: ghcr.io/jcsdy/tdsynnex-mcp:latest
     restart: unless-stopped
     ports:
-      - 3000:3000
+      - 8080:8080
     environment:
       ION_REFRESH_TOKEN: ${ION_REFRESH_TOKEN}
       ION_ACCOUNT_ID: ${ION_ACCOUNT_ID}
@@ -155,7 +155,7 @@ The full [`docker-compose.yml`](docker-compose.yml) also has an optional `cloudf
 | | |
 |---|---|
 | **Image** | `ghcr.io/jcsdy/tdsynnex-mcp`, Node 24 Alpine, for `linux/amd64` and `linux/arm64` |
-| **Port** | `3000` (MCP endpoint `/mcp`, health check `/healthz`) |
+| **Port** | `8080` (MCP endpoint `/mcp`, health check `/healthz`) |
 | **Volume** | `ion-data` at `/data`: holds the rotating Ion refresh token |
 
 ### Image tags
@@ -209,7 +209,7 @@ Compose uses the image you just built because it has the same name. Run `docker 
 docker run -d \
   --name tdsynnex-mcp \
   --env-file .env \
-  -p 3000:3000 \
+  -p 8080:8080 \
   -v tdsynnex-ion-data:/data \
   --restart unless-stopped \
   ghcr.io/jcsdy/tdsynnex-mcp:latest
@@ -224,7 +224,7 @@ A request is accepted if **any** auth method you've turned on accepts it.
 ### Option A: Cloudflare Tunnel + Access (SSO). Recommended.
 
 1. **Create a tunnel.** In Cloudflare Zero Trust, go to **Networks → Tunnels → Create a tunnel** (choose Cloudflared). Copy the token into `CLOUDFLARE_TUNNEL_TOKEN`.
-2. **Add a public hostname** to the tunnel, e.g. `tdsynnex-mcp.example.com`, with service **HTTP** → `tdsynnex-mcp:3000`. That's the Compose service name; if you run `cloudflared` outside Compose, use `localhost:3000`.
+2. **Add a public hostname** to the tunnel, e.g. `tdsynnex-mcp.example.com`, with service **HTTP** → `tdsynnex-mcp:8080`. That's the Compose service name; if you run `cloudflared` outside Compose, use `localhost:8080`.
 3. **Create an Access application.** Go to **Access → Applications → Add an application → Self-hosted**, set the domain to `tdsynnex-mcp.example.com`, and attach a policy allowing your SSO users or groups.
 4. **Turn on Managed OAuth.** In the application's **Advanced settings**, enable **Managed OAuth**. This lets MCP clients like Claude sign users in through your identity provider. See [Cloudflare's guide](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
 5. **Configure JWT verification.** Copy the application's **AUD tag** (on its overview page) into `CF_ACCESS_AUD`, and your team domain into `CF_ACCESS_TEAM_DOMAIN`. The server checks the `Cf-Access-Jwt-Assertion` header Cloudflare adds, so a request that bypasses Cloudflare is rejected.
