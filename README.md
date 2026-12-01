@@ -14,9 +14,12 @@ This is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) serve
 
 - [Quick Start](#quick-start)
 - [Prerequisites](#prerequisites)
+- [Getting Your TD SYNNEX Credentials](#getting-your-td-synnex-credentials)
 - [Configuration (.env)](#configuration-env)
 - [Docker Compose](#docker-compose)
 - [Securing the Server](#securing-the-server)
+  - [Cloudflare Tunnel + Access](#option-a-cloudflare-tunnel--access-sso-recommended)
+  - [Bearer token](#option-b-bearer-token)
 - [Connecting MCP Clients](#connecting-mcp-clients)
 - [Tools](#tools)
 - [How Ion Tokens Are Handled](#how-ion-tokens-are-handled)
@@ -53,13 +56,36 @@ The MCP endpoint is `http://<host>:8080/mcp`. To publish it with Cloudflare Tunn
 ## Prerequisites
 
 - **Docker** with the Compose plugin (`docker compose version` should work)
-- A **StreamOne Ion reseller account** with API access:
-  - an API **refresh token**, generated in the StreamOne Ion portal under API settings
-  - your reseller **account ID**
+- A **TD SYNNEX StreamOne Ion reseller account** with API access. You'll need a **refresh token** and your **account ID**; see [Getting Your TD SYNNEX Credentials](#getting-your-td-synnex-credentials).
 - One of:
   - a **Cloudflare** account with a domain, for Cloudflare Tunnel + Access (recommended), or
   - a **bearer token** you generate yourself (`openssl rand -hex 32`)
 - Node.js 24 only if you want to build or run without Docker
+
+---
+
+## Getting Your TD SYNNEX Credentials
+
+### Refresh token (`ION_REFRESH_TOKEN`)
+
+1. Log in to the [StreamOne Ion portal](https://ion.tdsynnex.com).
+2. Go to **Settings → Users**.
+3. Select the user the server should act as, then click **Edit**.
+4. Under **OAuth credentials**, click **Request New Credentials**.
+5. Copy the **refresh token** straight into `ION_REFRESH_TOKEN` in your `.env`.
+
+> **Use the refresh token, not the API key.** **Settings → Account Information** also shows an **API Key** and **API Secret**. Those are for TD SYNNEX's older platform billing API (HTTP basic auth), and this server can't use them. Don't click **Generate New API Keys** there either: it would break anything already using those keys.
+
+Things to know:
+
+- **The server can do whatever that user can do in Ion.** Pick a user whose role matches what you want the AI to have access to, and keep `READ_ONLY=true` (the default) unless you need writes.
+- **Don't test the token with curl or Postman first.** Refresh tokens are single-use, so testing it uses it up before the server does.
+- **Clicking Request New Credentials again issues a fresh token.** Do that whenever you need to re-seed the server, for example after losing the `ion-data` volume.
+- **No OAuth credentials section on the user page?** The v3 API isn't enabled on your account. Ask TD SYNNEX support or your account manager to turn it on.
+
+### Account ID (`ION_ACCOUNT_ID`)
+
+Your numeric reseller account ID in StreamOne Ion. Tools use it whenever a request doesn't specify `account_id`. If you can't find it in the portal, TD SYNNEX support can confirm it.
 
 ---
 
@@ -223,15 +249,61 @@ A request is accepted if **any** auth method you've turned on accepts it.
 
 ### Option A: Cloudflare Tunnel + Access (SSO). Recommended.
 
-1. **Create a tunnel.** In Cloudflare Zero Trust, go to **Networks → Tunnels → Create a tunnel** (choose Cloudflared). Copy the token into `CLOUDFLARE_TUNNEL_TOKEN`.
-2. **Add a public hostname** to the tunnel, e.g. `tdsynnex-mcp.example.com`, with service **HTTP** → `tdsynnex-mcp:8080`. That's the Compose service name; if you run `cloudflared` outside Compose, use `localhost:8080`.
-3. **Create an Access application.** Go to **Access → Applications → Add an application → Self-hosted**, set the domain to `tdsynnex-mcp.example.com`, and attach a policy allowing your SSO users or groups.
-4. **Turn on Managed OAuth.** In the application's **Advanced settings**, enable **Managed OAuth**. This lets MCP clients like Claude sign users in through your identity provider. See [Cloudflare's guide](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
-5. **Configure JWT verification.** Copy the application's **AUD tag** (on its overview page) into `CF_ACCESS_AUD`, and your team domain into `CF_ACCESS_TEAM_DOMAIN`. The server checks the `Cf-Access-Jwt-Assertion` header Cloudflare adds, so a request that bypasses Cloudflare is rejected.
-6. Set `ALLOWED_HOSTS` to include your public hostname, then start everything:
-   ```bash
-   docker compose --profile tunnel up -d
-   ```
+Cloudflare Tunnel publishes the server without opening any ports. Cloudflare Access puts your SSO login in front of it, and its **Managed OAuth** feature lets Claude complete that login. The server itself has no login page: it checks the signed token (`Cf-Access-Jwt-Assertion`) that Access adds to every request, so anything that bypasses Cloudflare is rejected.
+
+All of these steps are in the [Cloudflare Zero Trust dashboard](https://one.dash.cloudflare.com/).
+
+#### 1. Create the tunnel
+
+1. Go to **Networks → Tunnels → Create a tunnel**, choose **Cloudflared**, and give it a name.
+2. Copy the tunnel token (the long `eyJ...` string in the install command) into `CLOUDFLARE_TUNNEL_TOKEN` in your `.env`.
+3. Under **Public hostnames**, add a hostname, e.g. `tdsynnex-mcp.example.com`:
+   - **Type:** `HTTP`
+   - **URL:** `tdsynnex-mcp:8080` (the Compose service name). If you run `cloudflared` outside this compose file, use `localhost:8080` or the server's IP instead.
+
+#### 2. Create the Access application
+
+1. Go to **Access → Applications → Add an application → Self-hosted**.
+2. Set the **domain** to your public hostname, e.g. `tdsynnex-mcp.example.com`, with no path.
+3. Add an **Access policy**, e.g. **Allow** with an **Include** rule for your SSO group or email domain. Only these people will be able to use the connector.
+4. Save the application. Create only **one** Access application for this hostname, or it's unclear which one applies.
+
+#### 3. Turn on Managed OAuth
+
+Open the application, go to **Additional settings → OAuth**, and configure **Managed OAuth**:
+
+| Setting | Value |
+|---|---|
+| **Allow localhost clients** | On (needed for Claude Code and other local tools) |
+| **Allow loopback clients** | On |
+| **Allowed redirect URIs** | Add both:<br>`https://claude.ai/api/mcp/auth_callback`<br>`https://claude.com/api/mcp/auth_callback` |
+| **Grant session duration** | How long Claude stays connected before you sign in again, e.g. `168h` (7 days). "Same as session duration" often means signing in daily. |
+| **Access token lifetime** | Default (15 minutes). Claude renews these automatically. |
+
+Save. Claude's callback is currently `claude.ai`, and the `claude.com` one is listed in case it changes.
+
+If you register the server under Cloudflare's **MCP servers** screen instead, turn on **Protect this server with Managed OAuth**. Don't use its **OAuth credentials** options (Automatic / Manual): those are for MCP servers that run their own OAuth, and this one doesn't.
+
+#### 4. Connect the server to Access
+
+In the application's **Additional settings → AUD tag**, copy the tag. Then set these in your `.env`:
+
+```bash
+CF_ACCESS_TEAM_DOMAIN=yourteam.cloudflareaccess.com   # Zero Trust → Settings: "Team domain"; no https://
+CF_ACCESS_AUD=<the AUD tag>
+ALLOWED_HOSTS=tdsynnex-mcp.example.com,localhost,127.0.0.1
+```
+
+Keep `127.0.0.1` in `ALLOWED_HOSTS`: Docker's health check uses it.
+
+#### 5. Start everything
+
+```bash
+docker compose --profile tunnel up -d
+docker compose logs -f tdsynnex-mcp
+```
+
+Then [add the connector in Claude](#claude-claudeai-desktop-mobile).
 
 ### Option B: bearer token
 
@@ -251,7 +323,12 @@ You can turn on both options, e.g. staff sign in with SSO through Access while a
 
 ### Claude (claude.ai, desktop, mobile)
 
-**Settings → Connectors → Add custom connector**, URL `https://tdsynnex-mcp.example.com/mcp`. Claude sends you through your Cloudflare Access SSO login. claude.ai connectors support OAuth only, so they need Option A.
+1. In Claude, go to **Settings → Connectors → Add custom connector**.
+2. Enter a name, e.g. `TD SYNNEX`, and the URL `https://tdsynnex-mcp.example.com/mcp` (with `/mcp` on the end). Leave **Advanced settings** empty.
+3. Click **Add**, then **Connect**. Claude opens your Cloudflare Access login; sign in with SSO.
+4. Once connected, ask Claude to run `ion_check_connection` to confirm the TD SYNNEX side works.
+
+claude.ai connectors support OAuth only, so they need [Option A](#option-a-cloudflare-tunnel--access-sso-recommended). On a Team or Enterprise plan, an owner may need to add the connector for the organisation first.
 
 ### Claude Code
 
@@ -389,8 +466,11 @@ Built with the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`), Express, 
 | Tools say "StreamOne Ion rejected the refresh token" | The token was used elsewhere, expired, or the volume was deleted. Generate a new refresh token in the Ion portal, update `ION_REFRESH_TOKEN`, and run `docker compose up -d`. |
 | Tools say "No account_id given" | Set `ION_ACCOUNT_ID`, or pass `account_id` in the request. |
 | Write tools are missing | `READ_ONLY` defaults to `true`. Set `READ_ONLY=false` and restart. |
-| 401 Unauthorized through Cloudflare | Check that `CF_ACCESS_AUD` matches the application's AUD tag and `CF_ACCESS_TEAM_DOMAIN` is just the domain (no `https://`). Run with `LOG_LEVEL=debug` to see the rejection reason. |
-| 403 "Invalid Host" | Add your public hostname to `ALLOWED_HOSTS`. |
+| No **OAuth credentials** section on the Ion user page | The v3 API isn't enabled on your Ion account. Ask TD SYNNEX support or your account manager. |
+| Claude's sign-in fails with a redirect URI error | Add both Claude callback URLs to **Allowed redirect URIs** in the Access application's Managed OAuth settings. |
+| Sign-in works but every tool call gets 401 | `CF_ACCESS_AUD` doesn't match the application's AUD tag, or `CF_ACCESS_TEAM_DOMAIN` includes `https://`. The logs show "Rejected Cloudflare Access JWT". |
+| Container shows `unhealthy` | `ALLOWED_HOSTS` is set but doesn't include `127.0.0.1`. |
+| 403 "Invalid Host" | Add the hostname in the error to `ALLOWED_HOSTS`. |
 | Check auth end to end | Ask the assistant to run `ion_check_connection`. |
 
 ## License

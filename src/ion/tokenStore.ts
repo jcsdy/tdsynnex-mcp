@@ -145,7 +145,7 @@ export class IonTokenStore {
   private requireState(): StoredTokens {
     if (!this.state) {
       throw new TokenError(
-        "StreamOne Ion credentials are not configured. Set ION_REFRESH_TOKEN (generated in the StreamOne Ion portal under API settings) and restart the server."
+        "StreamOne Ion credentials are not configured. Set ION_REFRESH_TOKEN (StreamOne Ion portal: Settings > Users > Edit > OAuth credentials > Request New Credentials) and restart the server."
       );
     }
     return this.state;
