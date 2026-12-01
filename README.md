@@ -42,7 +42,7 @@ nano .env        # set ION_REFRESH_TOKEN, ION_ACCOUNT_ID, and an auth method (se
 docker compose up -d
 
 # 4. Check it's running
-curl http://127.0.0.1:8080/healthz
+curl http://127.0.0.1:8080/health
 docker compose logs -f tdsynnex-mcp
 ```
 
@@ -155,7 +155,7 @@ The full [`docker-compose.yml`](docker-compose.yml) also has an optional `cloudf
 | | |
 |---|---|
 | **Image** | `ghcr.io/jcsdy/tdsynnex-mcp`, Node 24 Alpine, for `linux/amd64` and `linux/arm64` |
-| **Port** | `8080` (MCP endpoint `/mcp`, health check `/healthz`) |
+| **Port** | `8080` (MCP endpoint `/mcp`, health check `/health`) |
 | **Volume** | `ion-data` at `/data`: holds the rotating Ion refresh token |
 
 ### Image tags
