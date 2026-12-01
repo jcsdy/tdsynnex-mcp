@@ -27,24 +27,26 @@ This is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) serve
 
 ## Quick Start
 
+No clone or build needed: the image is published to GitHub Container Registry.
+
 ```bash
-# 1. Clone
-git clone https://github.com/jcsdy/tdsynnex-mcp.git
-cd tdsynnex-mcp
+# 1. Get the compose file and the .env template
+mkdir tdsynnex-mcp && cd tdsynnex-mcp
+curl -fsSLO https://raw.githubusercontent.com/jcsdy/tdsynnex-mcp/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/jcsdy/tdsynnex-mcp/main/.env.example -o .env
 
 # 2. Configure
-cp .env.example .env
 nano .env        # set ION_REFRESH_TOKEN, ION_ACCOUNT_ID, and an auth method (see below)
 
-# 3. Build and start
-docker compose up -d --build
+# 3. Start
+docker compose up -d
 
 # 4. Check it's running
 curl http://127.0.0.1:3000/healthz
 docker compose logs -f tdsynnex-mcp
 ```
 
-The MCP endpoint is `http://127.0.0.1:3000/mcp`. To publish it with Cloudflare Tunnel, see [Securing the Server](#securing-the-server).
+The MCP endpoint is `http://<host>:3000/mcp`. To publish it with Cloudflare Tunnel, see [Securing the Server](#securing-the-server).
 
 ---
 
@@ -63,11 +65,7 @@ The MCP endpoint is `http://127.0.0.1:3000/mcp`. To publish it with Cloudflare T
 
 ## Configuration (.env)
 
-Copy the template and edit it:
-
-```bash
-cp .env.example .env
-```
+Docker Compose reads `.env` from the same folder as `docker-compose.yml` and passes the values to the container. Start from the template ([`.env.example`](.env.example)) and edit it.
 
 ### Required
 
@@ -88,7 +86,6 @@ The HTTP server **refuses to start** with no auth method configured, unless you 
 | `READ_ONLY` | `true` | Set to `false` to enable tools that create, change or delete data |
 | `ALLOWED_HOSTS` | any | Host-header allowlist (DNS-rebinding protection), e.g. your public hostname plus `localhost` |
 | `CLOUDFLARE_TUNNEL_TOKEN` | — | Needed only for the bundled `cloudflared` service (`--profile tunnel`) |
-| `MCP_HOST_PORT` | `3000` | Host port Compose publishes on `127.0.0.1` |
 | `ION_BASE_URL` | `https://ion.tdsynnex.com` | Ion API base URL |
 | `ION_TOKEN_KEEPALIVE_HOURS` | `24` | Rotate the refresh token at least this often (`0` turns this off) |
 | `ION_REQUEST_TIMEOUT_MS` | `60000` | Upstream request timeout |
@@ -98,6 +95,8 @@ The HTTP server **refuses to start** with no auth method configured, unless you 
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` (JSON logs on stderr) |
 | `TRANSPORT` / `HOST` / `PORT` | `http` / `0.0.0.0` / `3000` | Set by the Docker image; change only when running outside Docker |
 | `ALLOW_UNAUTHENTICATED` | `false` | Allow HTTP with no inbound auth |
+
+The compose file passes through the required settings plus `READ_ONLY`, `ALLOWED_HOSTS` and `LOG_LEVEL`. To use any other setting from this table, add it under `environment:` in `docker-compose.yml`, e.g. `ION_TOKEN_KEEPALIVE_HOURS: ${ION_TOKEN_KEEPALIVE_HOURS:-24}`.
 
 ### Example `.env`
 
@@ -127,56 +126,94 @@ CLOUDFLARE_TUNNEL_TOKEN=eyJhIjoi...
 
 ## Docker Compose
 
-The compose file defines two services:
+```yaml
+services:
+  tdsynnex-mcp:
+    container_name: tdsynnex-mcp
+    image: ghcr.io/jcsdy/tdsynnex-mcp:latest
+    restart: unless-stopped
+    ports:
+      - 3000:3000
+    environment:
+      ION_REFRESH_TOKEN: ${ION_REFRESH_TOKEN}
+      ION_ACCOUNT_ID: ${ION_ACCOUNT_ID}
+      CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+      CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
+      MCP_BEARER_TOKEN: ${MCP_BEARER_TOKEN:-}
+      READ_ONLY: ${READ_ONLY:-true}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - ion-data:/data
 
-| Service | Purpose |
-|---|---|
-| `tdsynnex-mcp` | The MCP server. Built from the local `Dockerfile` (Node 24 Alpine), published on `127.0.0.1:3000`, with the `ion-data` volume mounted at `/data`. |
-| `cloudflared` | Optional Cloudflare Tunnel connector, only started with `--profile tunnel`. |
-
-### Build and start
-
-```bash
-# Server only (you publish it yourself, or run cloudflared elsewhere)
-docker compose up -d --build
-
-# Server + Cloudflare Tunnel
-docker compose --profile tunnel up -d --build
+volumes:
+  ion-data:
 ```
 
-### Day-to-day commands
+The full [`docker-compose.yml`](docker-compose.yml) also has an optional `cloudflared` service, which only starts with `--profile tunnel`.
+
+| | |
+|---|---|
+| **Image** | `ghcr.io/jcsdy/tdsynnex-mcp`, Node 24 Alpine, for `linux/amd64` and `linux/arm64` |
+| **Port** | `3000` (MCP endpoint `/mcp`, health check `/healthz`) |
+| **Volume** | `ion-data` at `/data`: holds the rotating Ion refresh token |
+
+### Image tags
+
+| Tag | Contents |
+|---|---|
+| `latest` | Latest build of `main` |
+| `1.0.0`, `1.0`, `1` | Releases (pin one of these in production, e.g. `image: ghcr.io/jcsdy/tdsynnex-mcp:1.0.0`) |
+| `sha-<commit>` | A specific commit |
+
+### Start and stop
 
 ```bash
-docker compose ps                         # status and health
-docker compose logs -f tdsynnex-mcp       # follow server logs
-docker compose restart tdsynnex-mcp       # restart after editing .env
-docker compose down                       # stop (keeps the ion-data volume)
+docker compose up -d                       # server only
+docker compose --profile tunnel up -d      # server + Cloudflare Tunnel
+
+docker compose ps                          # status and health
+docker compose logs -f tdsynnex-mcp        # follow server logs
+docker compose up -d                       # apply changes after editing .env
+docker compose down                        # stop (keeps the ion-data volume)
 ```
 
 ### Updating
 
 ```bash
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
-The `ion-data` volume survives rebuilds, so the server keeps its current Ion token.
+The `ion-data` volume survives updates, so the server keeps its current Ion token.
 
-### Building the image without Compose
+> **Don't delete the `ion-data` volume** (`docker compose down -v` deletes it). It holds the only valid copy of the rotated Ion refresh token.
+
+### Building the image yourself
+
+To run your own changes instead of the published image:
 
 ```bash
-docker build -t tdsynnex-mcp:latest .
+git clone https://github.com/jcsdy/tdsynnex-mcp.git
+cd tdsynnex-mcp
+cp .env.example .env       # then edit
+docker build -t ghcr.io/jcsdy/tdsynnex-mcp:latest .
+docker compose up -d
+```
 
+Compose uses the image you just built because it has the same name. Run `docker compose pull` later to go back to the published one.
+
+### Without Compose
+
+```bash
 docker run -d \
   --name tdsynnex-mcp \
   --env-file .env \
-  -p 127.0.0.1:3000:3000 \
+  -p 3000:3000 \
   -v tdsynnex-ion-data:/data \
   --restart unless-stopped \
-  tdsynnex-mcp:latest
+  ghcr.io/jcsdy/tdsynnex-mcp:latest
 ```
-
-> **Don't delete the `ion-data` volume** (`docker compose down -v` deletes it). It holds the only valid copy of the rotated Ion refresh token.
 
 ---
 
@@ -193,7 +230,7 @@ A request is accepted if **any** auth method you've turned on accepts it.
 5. **Configure JWT verification.** Copy the application's **AUD tag** (on its overview page) into `CF_ACCESS_AUD`, and your team domain into `CF_ACCESS_TEAM_DOMAIN`. The server checks the `Cf-Access-Jwt-Assertion` header Cloudflare adds, so a request that bypasses Cloudflare is rejected.
 6. Set `ALLOWED_HOSTS` to include your public hostname, then start everything:
    ```bash
-   docker compose --profile tunnel up -d --build
+   docker compose --profile tunnel up -d
    ```
 
 ### Option B: bearer token
@@ -307,6 +344,17 @@ npm run dev       # watch mode (set the env vars first)
 npm start         # run dist/index.js
 ```
 
+### Publishing a release
+
+The [Publish Docker image](.github/workflows/docker-publish.yml) workflow builds and pushes the image on every push to `main` (`latest`) and on every version tag:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0     # publishes 1.0.0, 1.0 and 1
+```
+
+**First publish only:** GitHub creates the package as private. To let `docker compose pull` work without logging in, open the package on GitHub (your profile → **Packages** → `tdsynnex-mcp`) → **Package settings** → **Change visibility** → **Public**.
+
 ### Project structure
 
 ```
@@ -324,7 +372,7 @@ tdsynnex-mcp/
 │   ├── smoke.ts            # End-to-end self-test
 │   └── mock-ion.ts         # Mock Ion API used by the self-test
 ├── Dockerfile              # Node 24 Alpine, non-root, healthcheck
-├── docker-compose.yml      # Server + optional cloudflared
+├── docker-compose.yml      # Pulls the published image; optional cloudflared
 └── .env.example            # Configuration template
 ```
 
@@ -336,6 +384,7 @@ Built with the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`), Express, 
 
 | Symptom | Fix |
 |---|---|
+| `docker compose up` says the image is denied or not found | The package hasn't been published yet, or is still private. See the first-publish steps in [Publishing a release](#publishing-a-release), or build it yourself. |
 | Container exits with "Refusing to start the HTTP server without authentication" | Set `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` and/or `MCP_BEARER_TOKEN` in `.env`. |
 | Tools say "StreamOne Ion rejected the refresh token" | The token was used elsewhere, expired, or the volume was deleted. Generate a new refresh token in the Ion portal, update `ION_REFRESH_TOKEN`, and run `docker compose up -d`. |
 | Tools say "No account_id given" | Set `ION_ACCOUNT_ID`, or pass `account_id` in the request. |
