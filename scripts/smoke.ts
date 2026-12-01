@@ -76,8 +76,9 @@ try {
     body: "{}"
   });
   assert.equal(badAuth.status, 401, "wrong bearer must be rejected");
-  const health = await fetch(`http://127.0.0.1:${MCP_PORT}/healthz`);
+  const health = await fetch(`http://127.0.0.1:${MCP_PORT}/health`);
   assert.equal(health.status, 200);
+  assert.equal((await fetch(`http://127.0.0.1:${MCP_PORT}/healthz`)).status, 200, "/healthz alias");
 
   const client = await connect(TOKEN);
   const { tools } = await client.listTools();

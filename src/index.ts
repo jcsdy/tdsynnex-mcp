@@ -74,7 +74,8 @@ async function main(): Promise<void> {
   app.disable("x-powered-by");
 
   // Unauthenticated liveness probe (no secrets, no upstream calls)
-  app.get("/healthz", (_req, res) => {
+  // /healthz kept as an alias for anything configured before the rename
+  app.get(["/health", "/healthz"], (_req, res) => {
     res.json({ status: "ok", name: SERVER_NAME, version: SERVER_VERSION, ionConfigured: tokenStore.configured });
   });
 
