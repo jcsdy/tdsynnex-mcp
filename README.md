@@ -1,7 +1,7 @@
 # TD SYNNEX StreamOne Ion MCP Server
 
 [![CI](https://github.com/jcsdy/tdsynnex-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/jcsdy/tdsynnex-mcp/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-24-brightgreen.svg)](https://nodejs.org/)
 
 **Give your AI assistant direct access to TD SYNNEX StreamOne® Ion.** Look up customers, browse the catalog and pricing, review subscriptions and orders, and run billing reports through natural language.
@@ -475,4 +475,4 @@ Built with the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`), Express, 
 
 ## License
 
-MIT
+Apache License 2.0. See [LICENSE](LICENSE).

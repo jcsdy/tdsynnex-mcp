@@ -3,7 +3,7 @@
   "version": "1.1.0",
   "description": "MCP server for the TD SYNNEX StreamOne Ion v3 API",
   "type": "module",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "bin": {
     "tdsynnex-mcp": "dist/index.js"
   },
