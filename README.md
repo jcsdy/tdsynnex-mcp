@@ -416,6 +416,8 @@ npm install
 
 ```bash
 npm run build     # compile TypeScript to dist/
+npm test          # unit tests (Jest): config, auth, token store, Ion client, every tool's request mapping
+npm run test:coverage  # same, with a coverage report in coverage/
 npm run smoke     # run the built server against a mock Ion API (auth, token rotation, tools)
 npm run dev       # watch mode (set the env vars first)
 npm start         # run dist/index.js
@@ -445,6 +447,8 @@ tdsynnex-mcp/
 │   │   ├── client.ts       # Ion API client, error mapping
 │   │   └── tokenStore.ts   # Rotating refresh-token persistence
 │   └── tools/              # One file per API area
+├── tests/                  # Jest unit tests (no network: fetch is faked in-process)
+│   └── helpers/            # Fake Ion API and in-memory MCP client
 ├── scripts/
 │   ├── smoke.ts            # End-to-end self-test
 │   └── mock-ion.ts         # Mock Ion API used by the self-test
