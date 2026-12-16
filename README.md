@@ -366,19 +366,19 @@ Don't run a stdio copy and the Docker server from the same refresh token; see [H
 
 ## Tools
 
-`account_id` is optional on every tool and defaults to `ION_ACCOUNT_ID`. Tools marked ✏️ change data and only appear when `READ_ONLY=false`.
+`account_id` is optional on every tool and defaults to `ION_ACCOUNT_ID`. Read tools are always available. Write tools (✏️) create, change or delete data in Ion and only appear when `READ_ONLY=false`.
 
-| Area | Tools |
-|---|---|
-| Connection | `ion_check_connection` |
-| Customers | `ion_list_customers`, `ion_get_customer`, `ion_get_customer_cloud_profiles`, `ion_create_customer` ✏️, `ion_update_customer` ✏️ |
-| Cloud tenants | `ion_get_customer_cloud_provider`, `ion_link_customer_cloud_provider` ✏️, `ion_provision_customer_cloud_provider` ✏️ |
-| Catalog | `ion_list_products`, `ion_get_product`, `ion_get_product_pricing`, `ion_list_product_categories`, `ion_list_product_verticals`, `ion_list_product_charges`, `ion_list_product_programs`, `ion_set_product_enabled` ✏️, `ion_update_product_programs` ✏️ |
-| Provisioning | `ion_list_provision_templates`, `ion_get_provision_template` |
-| Subscriptions | `ion_list_subscriptions`, `ion_get_subscription` |
-| Orders | `ion_list_orders`, `ion_get_order`, `ion_create_order` ✏️, `ion_cancel_order` ✏️ |
-| Carts | `ion_list_carts`, `ion_get_cart`, `ion_list_cart_items`, `ion_get_cart_item`, `ion_create_cart` ✏️, `ion_update_cart` ✏️, `ion_delete_cart` ✏️, `ion_checkout_cart` ✏️, `ion_add_cart_item` ✏️, `ion_update_cart_item` ✏️, `ion_delete_cart_item` ✏️ |
-| Reports | `ion_list_reports`, `ion_get_report_metadata`, `ion_get_report`, `ion_get_report_data`, `ion_get_report_csv`, `ion_save_report` ✏️, `ion_delete_report` ✏️, `ion_refresh_report_cache` ✏️ |
+| Area | Read | Write ✏️ |
+|---|---|---|
+| Connection | `ion_check_connection` | – |
+| Customers | `ion_list_customers`, `ion_get_customer`, `ion_get_customer_cloud_profiles` | `ion_create_customer`, `ion_update_customer` |
+| Cloud tenants | `ion_get_customer_cloud_provider` | `ion_link_customer_cloud_provider`, `ion_provision_customer_cloud_provider` |
+| Catalog | `ion_list_products`, `ion_get_product`, `ion_get_product_pricing`, `ion_list_product_categories`, `ion_list_product_verticals`, `ion_list_product_charges`, `ion_list_product_programs` | `ion_set_product_enabled`, `ion_update_product_programs` |
+| Provisioning | `ion_list_provision_templates`, `ion_get_provision_template` | – |
+| Subscriptions | `ion_list_subscriptions`, `ion_get_subscription` | – |
+| Orders | `ion_list_orders`, `ion_get_order` | `ion_create_order`, `ion_cancel_order` |
+| Carts | `ion_list_carts`, `ion_get_cart`, `ion_list_cart_items`, `ion_get_cart_item` | `ion_create_cart`, `ion_update_cart`, `ion_delete_cart`, `ion_checkout_cart`, `ion_add_cart_item`, `ion_update_cart_item`, `ion_delete_cart_item` |
+| Reports | `ion_list_reports`, `ion_get_report_metadata`, `ion_get_report`, `ion_get_report_data`, `ion_get_report_csv` | `ion_save_report`, `ion_delete_report`, `ion_refresh_report_cache` |
 
 With writes enabled, `ion_create_order` and `ion_checkout_cart` place **real, billable orders**. Their descriptions tell the model to confirm with you first, and all tools carry MCP annotations, so clients can require approval for anything that isn't read-only.
 
