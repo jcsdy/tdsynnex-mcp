@@ -366,9 +366,9 @@ Don't run a stdio copy and the Docker server from the same refresh token; see [H
 
 ## Tools
 
-`account_id` is optional on every tool and defaults to `ION_ACCOUNT_ID`. Read tools are always available. Write tools (✏️) create, change or delete data in Ion and only appear when `READ_ONLY=false`.
+`account_id` is optional on every tool and defaults to `ION_ACCOUNT_ID`. Read tools are always available. Write tools create, change or delete data in Ion and only appear when `READ_ONLY=false`.
 
-| Area | Read | Write ✏️ |
+| Area | Read | Write |
 |---|---|---|
 | Connection | `ion_check_connection` | – |
 | Customers | `ion_list_customers`, `ion_get_customer`, `ion_get_customer_cloud_profiles` | `ion_create_customer`, `ion_update_customer` |
