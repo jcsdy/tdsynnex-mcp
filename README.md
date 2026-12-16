@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jcsdy/tdsynnex-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/jcsdy/tdsynnex-mcp/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-24-brightgreen.svg)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/node-26-brightgreen.svg)](https://nodejs.org/)
 
 **Give your AI assistant direct access to TD SYNNEX StreamOne® Ion.** Look up customers, browse the catalog and pricing, review subscriptions and orders, and run billing reports through natural language.
 
@@ -60,7 +60,7 @@ The MCP endpoint is `http://<host>:8080/mcp`. To publish it with Cloudflare Tunn
 - One of:
   - a **Cloudflare** account with a domain, for Cloudflare Tunnel + Access (recommended), or
   - a **bearer token** you generate yourself (`openssl rand -hex 32`)
-- Node.js 24 only if you want to build or run without Docker
+- Node.js 26 only if you want to build or run without Docker
 
 ---
 
@@ -180,7 +180,7 @@ The full [`docker-compose.yml`](docker-compose.yml) also has an optional `cloudf
 
 | | |
 |---|---|
-| **Image** | `ghcr.io/jcsdy/tdsynnex-mcp`, Node 24 Alpine, for `linux/amd64` and `linux/arm64` |
+| **Image** | `ghcr.io/jcsdy/tdsynnex-mcp`, Node 26 Alpine, for `linux/amd64` and `linux/arm64` |
 | **Port** | `8080` (MCP endpoint `/mcp`, health check `/health`) |
 | **Volume** | `ion-data` at `/data`: holds the rotating Ion refresh token |
 
@@ -448,7 +448,7 @@ tdsynnex-mcp/
 ├── scripts/
 │   ├── smoke.ts            # End-to-end self-test
 │   └── mock-ion.ts         # Mock Ion API used by the self-test
-├── Dockerfile              # Node 24 Alpine, non-root, healthcheck
+├── Dockerfile              # Node 26 Alpine, non-root, healthcheck
 ├── docker-compose.yml      # Pulls the published image; optional cloudflared
 └── .env.example            # Configuration template
 ```
